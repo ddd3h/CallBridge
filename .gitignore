@@ -1,0 +1,22 @@
+# Android / Gradle
+.gradle/
+**/build/
+local-build/
+local.properties
+.idea/
+*.iml
+
+# Generated packages and signing material
+*.apk
+*.aab
+*.idsig
+*.keystore
+*.jks
+*.p12
+*.pem
+*.key
+
+# Local environment files
+.env
+.env.*
+.DS_Store

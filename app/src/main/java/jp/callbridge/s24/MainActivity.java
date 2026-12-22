@@ -4,7 +4,7 @@ import android.Manifest;
 import android.app.*;
 import android.content.*;
 import android.content.pm.PackageManager;
-import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.ColorDrawable;
 import android.media.AudioManager;
 import android.net.Uri;
 import android.os.*;
@@ -12,17 +12,19 @@ import android.provider.Settings;
 import android.view.*;
 import android.widget.*;
 
-import static jp.callbridge.s24.Ui.*;
-
 public final class MainActivity extends Activity {
+    private static final String DIAG_TEXT="直近のLINE通知の種類と操作の有無を一時表示します。";
+    private static final String FOOTER="LINE非公式の補助アプリです。通知アクセスは他のアプリの通知も読める権限です。連携に使うのはLINEの通知だけで、通知内容を保存したり外部へ送信したりしません。";
     private final Handler handler=new Handler(Looper.getMainLooper());
     private RingEngine preview;
     private long previewEnd;
-    private TextView barState,displayResult;
+    private Palette p;
     private boolean isPreviewing(){return preview!=null || previewEnd!=0;}
-    private TextView level,last,diag,status,previewInfo;
+    private TextView level,status,previewInfo;
+    private SettingsList.Tile barTile,lastTile,diagTile,lockNameTile;
+    private SettingsList.Group display;
     private Button previewButton;
-    private Switch enabled,lockName;
+    private M3Switch enabled;
     private String result="";
     private final Runnable refresh=new Runnable(){
         @Override public void run(){
@@ -30,9 +32,9 @@ public final class MainActivity extends Activity {
             handler.postDelayed(this,700L);
         }
     };
+    private int dp(float v){return Ui.dp(this,v);}
     @Override protected void onCreate(Bundle state){
         super.onCreate(state);
-        theme(getWindow());
         if(Build.VERSION.SDK_INT>=30)getWindow().setDecorFitsSystemWindows(false);
         BridgeService.makeChannel(this);
     }
@@ -49,113 +51,117 @@ public final class MainActivity extends Activity {
     private void update(){
         if(level==null)return;
         if(BridgeService.current!=null && isPreviewing()){stopPreview();result="";}
-        boolean listening=Prefs.is(this,Prefs.ENABLED)&&BridgeService.instance!=null && BridgeService.canNotify(this);
-        status.setText(!Prefs.is(this,Prefs.ENABLED)?"オフ":listening?"着信を待機中":"通知の許可・接続を確認");
-        status.setTextColor(listening?MINT:SUB);
+        boolean on=Prefs.is(this,Prefs.ENABLED);
+        boolean listening=on&&BridgeService.instance!=null && BridgeService.canNotify(this);
+        status.setText(!on?"オフ":listening?"着信を待機中":"通知の許可・接続を確認");
+        Ui.chipDot(status,listening?p.primary:p.outline);
         level.setText(RingEngine.levels(this));
-        last.setText(BridgeService.lastAudio);
-        displayResult.setText(BridgeService.lastDisplay);
-        diag.setText(Prefs.is(this,Prefs.DIAG)?BridgeService.diagnostic:"");
-        diag.setVisibility(Prefs.is(this,Prefs.DIAG)?View.VISIBLE:View.GONE);
+        lastTile.setDetail(BridgeService.lastAudio.equals(BridgeService.lastDisplay)?BridgeService.lastAudio:BridgeService.lastAudio+"\n"+BridgeService.lastDisplay);
+        diagTile.setDetail(Prefs.is(this,Prefs.DIAG)?DIAG_TEXT+"\n\n"+BridgeService.diagnostic:DIAG_TEXT);
         if(preview!=null && !preview.active())stopPreview();
         if(previewEnd!=0){
             result=BridgeService.previewStatus;
             if(SystemClock.elapsedRealtime()>=previewEnd)stopPreview();
         }
-        barState.setText(!Prefs.is(this,Prefs.BAR)?"名前をタップすると全画面で開きます。":
+        barTile.setDetail(!Prefs.is(this,Prefs.BAR)?"名前をタップすると全画面で開きます。":
             Settings.canDrawOverlays(this)?"ロック解除中、着信が続く間だけ画面上部に表示します。":"下の「他のアプリの上に表示」を許可してください。");
         previewButton.setText(isPreviewing()?"試聴を停止":"着信音を試す");
         previewInfo.setVisibility(result.isEmpty()?View.GONE:View.VISIBLE);
         previewInfo.setText(result);
     }
     private void render(){
-        ScrollView scroll=new ScrollView(this);scroll.setBackgroundColor(BG);scroll.setFillViewport(true);
-        LinearLayout page=col(this);pad(page,20,16);safeInsets(page);scroll.addView(page,new ScrollView.LayoutParams(-1,-2));
-        LinearLayout top=row(this);
-        ImageView icon=new ImageView(this);icon.setImageResource(R.drawable.ic_bridge);
-        top.addView(icon,new LinearLayout.LayoutParams(dp(this,40),dp(this,40)));
-        TextView title=text(this,"Call Bridge",24,TEXT,true);
-        title.setPadding(dp(this,12),0,0,0);top.addView(title,new LinearLayout.LayoutParams(0,-2,1));
-        top.addView(text(this,"v"+AppVersion.name(this),13,SUB,false));
-        add(page,top);gap(page,20);
-        LinearLayout hero=card(page);
-        GradientDrawable g=new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{0xff184858,0xff19334d,0xff192f43});
-        g.setCornerRadius(dp(this,24));hero.setBackground(g);
-        enabled=toggle(hero,"LINE着信の連携",Prefs.ENABLED,"",this::changeListening);
-        status=text(this,"",13,MINT,false);add(hero,status);
-        gap(hero,16);
-        LinearLayout row=row(this);
-        row.addView(text(this,"電話の着信音量",15,TEXT,false),new LinearLayout.LayoutParams(0,-2,1));
-        level=text(this,"",20,TEXT,true);row.addView(level);add(hero,row);
-        gap(hero,10);
-        LinearLayout actions=row(this);
-        previewButton=button(this,"着信音を試す",true);
-        Button screen=button(this,"画面を見る",false);
-        screen.setBackground(bg(this,0xff335269,18));
-        previewButton.setOnClickListener(v->preview());
-        screen.setOnClickListener(v->startActivity(new Intent(this,CallActivity.class).putExtra("demo",true)));
-        LinearLayout.LayoutParams left=new LinearLayout.LayoutParams(0,-2,1f);left.rightMargin=dp(this,8);
-        actions.addView(previewButton,left);actions.addView(screen,new LinearLayout.LayoutParams(0,-2,1f));add(hero,actions);
-        previewInfo=text(this,result,13,MINT,false);previewInfo.setPadding(0,dp(this,10),0,0);add(hero,previewInfo);
-        section(page,"着信音");
-        LinearLayout audio=card(page);
-        toggle(audio,"標準着信音を鳴らす",Prefs.RING,"電話の着信音量に従います。LINEの音と重なる場合があります。",()->{});
-        line(audio);
-        setting(audio,"ミュート中の着信音",null,()->open(new Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
-                .putExtra(Settings.EXTRA_APP_PACKAGE,getPackageName()).putExtra(Settings.EXTRA_CHANNEL_ID,PrioritySound.ID)));
-        add(audio,text(this,"ロック中に使うミュート例外です。解除中にバーが出る場合は「バー表示中の着信音」を使います。",13,SUB,false));
-        line(audio);
-        toggle(audio,"互換再生を優先",Prefs.COMPAT,"通常時の着信音をアプリで再生します。ロック中も補助通知を使います。",()->{stopPreview();result="";update();});
-        line(audio);
-        add(audio,text(this,"前回の着信",14,MINT,true));gap(audio,5);
-        last=text(this,"",14,TEXT,false);add(audio,last);
-        gap(audio,5);displayResult=text(this,"",14,TEXT,false);add(audio,displayResult);
-        setting(audio,"前回の通知カテゴリ",null,()->{
+        p=Palette.of(this);
+        getWindow().setBackgroundDrawable(new ColorDrawable(p.surface));
+        ScrollView scroll=new ScrollView(this);scroll.setBackgroundColor(p.surface);scroll.setFillViewport(true);
+        LinearLayout page=Ui.col(this);Ui.pad(page,16,8);Ui.safeInsets(page);
+        scroll.addView(page,new ScrollView.LayoutParams(-1,-2));
+        header(page);
+        statusCard(page);
+        SettingsList.Group audio=new SettingsList.Group(page,p,"着信音");
+        audio.toggle("標準着信音を鳴らす","電話の着信音量に従います。LINEの音と重なる場合があります。",Prefs.RING,()->{});
+        audio.link("ミュート中の着信音","ロック中に使うミュート例外です。解除中にバーが出る場合は「バー表示中の着信音」を使います。",null,
+                ()->channelSettings(PrioritySound.ID));
+        audio.toggle("互換再生を優先","通常時の着信音をアプリで再生します。ロック中も補助通知を使います。",Prefs.COMPAT,()->{stopPreview();result="";update();});
+        lastTile=audio.tile("前回の着信","");
+        audio.link("前回の通知カテゴリ",null,null,()->{
             if(BridgeService.lastChannel.isEmpty())Toast.makeText(this,"着信後に確認できます",Toast.LENGTH_SHORT).show();
             else channelSettings(BridgeService.lastChannel);
         });
-        section(page,"着信画面");
-        LinearLayout display=card(page);
-        toggle(display,"着信バーを表示",Prefs.BAR,"",()->{
+        display=new SettingsList.Group(page,p,"着信画面");
+        barTile=display.toggle("着信バーを表示","",Prefs.BAR,()->{
             if(Prefs.is(this,Prefs.BAR) && !Settings.canDrawOverlays(this))overlayPermission();
+            update();
         });
-        barState=text(this,"",13,SUB,false);add(display,barState);
-        setting(display,"他のアプリの上に表示",Settings.canDrawOverlays(this),this::overlayPermission);
-        line(display);
-        toggle(display,"全画面で表示",Prefs.FULL,"ロック中・画面消灯中のみ全画面を要求します。",()->{
+        display.link("他のアプリの上に表示",null,Settings.canDrawOverlays(this),this::overlayPermission);
+        display.toggle("全画面で表示","ロック中・画面消灯中のみ全画面を要求します。",Prefs.FULL,()->{
             if(Prefs.is(this,Prefs.FULL)&&!BridgeService.fullAllowed(this))fullPermission();
         });
-        line(display);
-        toggle(display,"発信者名を表示",Prefs.NAME,"LINEの着信通知から名前を取得できたときに表示します。",
-                ()->lockName.setEnabled(Prefs.is(this,Prefs.NAME)));
-        line(display);
-        lockName=toggle(display,"ロック中も発信者名を表示",Prefs.LOCK_NAME,
-                "ロックを解除する前でも、着信画面に相手の名前と頭文字が表示されます。周囲の人にも見えます。",()->{});
-        lockName.setEnabled(Prefs.is(this,Prefs.NAME));
-        line(display);
-        setting(display,"ロック画面の着信",null,()->channelSettings(PrioritySound.LOCK));
-        setting(display,"バー表示中の着信音",null,()->channelSettings(PrioritySound.BAR_SOUND));
-        line(display);
-        setting(display,"ロック画面のプレビュー",null,()->startActivity(new Intent(this,CallActivity.class)
+        display.toggle("発信者名を表示","LINEの着信通知から名前を取得できたときに表示します。",Prefs.NAME,
+                ()->lockNameTile.setEnabled(Prefs.is(this,Prefs.NAME)));
+        lockNameTile=display.toggle("ロック中も発信者名を表示",
+                "ロックを解除する前でも、着信画面に相手の名前と頭文字が表示されます。周囲の人にも見えます。",Prefs.LOCK_NAME,()->{});
+        lockNameTile.setEnabled(Prefs.is(this,Prefs.NAME));
+        display.link("ロック画面の着信",null,null,()->channelSettings(PrioritySound.LOCK));
+        display.link("バー表示中の着信音",null,null,()->channelSettings(PrioritySound.BAR_SOUND));
+        display.link("ロック画面のプレビュー",null,null,()->startActivity(new Intent(this,CallActivity.class)
                 .putExtra("demo",true).putExtra("locked",true)));
-        section(page,"端末の設定");
-        LinearLayout perms=card(page);
-        setting(perms,"通知へのアクセス",BridgeService.hasAccess(this),()->open(new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)));
-        line(perms);
-        setting(perms,"アプリの通知",BridgeService.canNotify(this),this::noticePermission);
-        if(Build.VERSION.SDK_INT>=34){line(perms);setting(perms,"全画面通知",BridgeService.fullAllowed(this),this::fullPermission);}
-        line(perms);
-        setting(perms,"サウンド設定",null,()->open(new Intent(Settings.ACTION_SOUND_SETTINGS)));
-        section(page,"診断");
-        LinearLayout details=card(page);
-        toggle(details,"通知の種類を診断する",Prefs.DIAG,"直近のLINE通知の種類と操作の有無を一時表示します。",()->{
+        SettingsList.Group perms=new SettingsList.Group(page,p,"端末の設定");
+        perms.link("通知へのアクセス",null,BridgeService.hasAccess(this),()->open(new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)));
+        perms.link("アプリの通知",null,BridgeService.canNotify(this),this::noticePermission);
+        if(Build.VERSION.SDK_INT>=34)perms.link("全画面通知",null,BridgeService.fullAllowed(this),this::fullPermission);
+        perms.link("サウンド設定",null,null,()->open(new Intent(Settings.ACTION_SOUND_SETTINGS)));
+        SettingsList.Group details=new SettingsList.Group(page,p,"診断");
+        diagTile=details.toggle("通知の種類を診断する",DIAG_TEXT,Prefs.DIAG,()->{
             if(!Prefs.is(this,Prefs.DIAG))BridgeService.diagnostic="まだLINEの通知を確認していません。";
             update();
         });
-        diag=text(this,"",13,SUB,false);diag.setPadding(0,dp(this,10),0,0);add(details,diag);
-        gap(page,18);
-        add(page,text(this,"LINE非公式の補助アプリです。通知アクセスは他のアプリの通知も読める権限です。連携に使うのはLINEの通知だけで、通知内容を保存したり外部へ送信したりしません。",12,SUB,false));
-        gap(page,12);setContentView(scroll);update();
+        TextView foot=Ui.text(this,FOOTER,12,p.onSurfaceVariant,false);
+        foot.setPadding(dp(16),dp(24),dp(16),dp(16));
+        Ui.add(page,foot);
+        setContentView(Ui.underStatusBar(scroll,p.surface));update();
+    }
+    private void header(LinearLayout page){
+        LinearLayout top=Ui.row(this);top.setPadding(dp(8),dp(28),dp(8),dp(24));
+        ImageView icon=new ImageView(this);icon.setImageResource(R.drawable.ic_bridge);
+        top.addView(icon,new LinearLayout.LayoutParams(dp(48),dp(48)));
+        LinearLayout names=Ui.col(this);names.setPadding(dp(16),0,0,0);
+        TextView title=Ui.text(this,"Call Bridge",32,p.onSurface,false);
+        title.setAccessibilityHeading(true);
+        Ui.add(names,title);
+        Ui.add(names,Ui.text(this,"v"+AppVersion.name(this),14,p.onSurfaceVariant,false));
+        top.addView(names,new LinearLayout.LayoutParams(0,-2,1));
+        Ui.add(page,top);
+    }
+    private void statusCard(LinearLayout page){
+        LinearLayout card=Ui.col(this);Ui.pad(card,20,20);card.setBackground(Ui.bg(this,p.primaryContainer,28));
+        Ui.add(page,card);
+        LinearLayout top=Ui.row(this);
+        TextView name=Ui.text(this,"LINE着信の連携",20,p.onPrimaryContainer,false);name.setTypeface(Ui.MEDIUM);
+        top.addView(name,new LinearLayout.LayoutParams(0,-2,1));
+        enabled=new M3Switch(this,p,Prefs.is(this,Prefs.ENABLED));
+        enabled.setContentDescription("LINE着信の連携");
+        enabled.setListener(on->{Prefs.set(this,Prefs.ENABLED,on);changeListening();});
+        top.addView(enabled);
+        Ui.add(card,top);
+        Ui.gap(card,6);
+        status=Ui.chip(this,"",Ui.alpha(p.onPrimaryContainer,.08f),p.onPrimaryContainer,p.primary);
+        card.addView(status,new LinearLayout.LayoutParams(-2,-2));
+        Ui.gap(card,20);
+        LinearLayout row=Ui.row(this);
+        row.addView(Ui.text(this,"電話の着信音量",15,p.onPrimaryContainer,false),new LinearLayout.LayoutParams(0,-2,1));
+        level=Ui.text(this,"",22,p.onPrimaryContainer,false);level.setTypeface(Ui.MEDIUM);row.addView(level);
+        Ui.add(card,row);
+        Ui.gap(card,16);
+        LinearLayout actions=Ui.row(this);
+        previewButton=Ui.filled(this,p,"着信音を試す");
+        Button screen=Ui.button(this,"画面を見る",p.surface,p.primary);
+        previewButton.setOnClickListener(v->preview());
+        screen.setOnClickListener(v->startActivity(new Intent(this,CallActivity.class).putExtra("demo",true)));
+        LinearLayout.LayoutParams left=new LinearLayout.LayoutParams(0,dp(56),1f);left.setMarginEnd(dp(8));
+        actions.addView(previewButton,left);actions.addView(screen,new LinearLayout.LayoutParams(0,dp(56),1f));
+        Ui.add(card,actions);
+        previewInfo=Ui.text(this,result,13,p.onPrimaryContainer,false);previewInfo.setPadding(0,dp(12),0,0);
+        Ui.add(card,previewInfo);
     }
     private void changeListening(){
         if(enabled.isChecked()&&(!BridgeService.hasAccess(this)||!BridgeService.canNotify(this))){
@@ -164,25 +170,6 @@ public final class MainActivity extends Activity {
         }
         if(!enabled.isChecked())BridgeService.stopCurrent();
         update();
-    }
-    private LinearLayout card(LinearLayout page){
-        LinearLayout l=col(this);pad(l,17,14);l.setBackground(bg(this,PANEL,22));add(page,l);return l;
-    }
-    private void section(LinearLayout p,String name){gap(p,20);add(p,text(this,name,17,TEXT,true));gap(p,9);}
-    private void line(LinearLayout p){
-        gap(p,10);View v=new View(this);v.setBackgroundColor(0x20d4edff);p.addView(v,new LinearLayout.LayoutParams(-1,1));gap(p,10);
-    }
-    private Switch toggle(LinearLayout parent,String title,String key,String detail,Runnable after){
-        Switch sw=new Switch(this);sw.setText(title);sw.setTextColor(TEXT);sw.setTextSize(16);
-        sw.setSwitchPadding(dp(this,10));sw.setMinHeight(dp(this,46));sw.setChecked(Prefs.is(this,key));add(parent,sw);
-        if(!detail.isEmpty())add(parent,text(this,detail,13,SUB,false));
-        sw.setOnCheckedChangeListener((b,v)->{Prefs.set(this,key,v);after.run();});return sw;
-    }
-    private void setting(LinearLayout p,String title,Boolean ready,Runnable action){
-        LinearLayout r=row(this);r.setMinimumHeight(dp(this,48));
-        r.addView(text(this,title,15,TEXT,false),new LinearLayout.LayoutParams(0,-2,1f));
-        TextView detail=text(this,ready==null?"開く  ›":ready?"許可済み  ›":"設定する  ›",14,Boolean.TRUE.equals(ready)?SUB:MINT,false);
-        r.addView(detail);r.setOnClickListener(v->action.run());r.setFocusable(true);r.setContentDescription(title+" "+detail.getText());add(p,r);
     }
     private void channelSettings(String channel){
         open(new Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE,getPackageName())

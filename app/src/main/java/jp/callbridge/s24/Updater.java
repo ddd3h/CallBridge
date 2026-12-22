@@ -63,7 +63,12 @@ final class Updater {
         progress="確認中…";
         JSONObject release=new JSONObject(text(open(UpdateConfig.LATEST_URL,"application/vnd.github+json")));
         String tag=release.optString("tag_name","");
-        if(!UpdatePolicy.isNewer(tag,AppVersion.name(c))){cleanup(c);record(c,"最新です");return false;}
+        UpdatePolicy.Feed feed=UpdatePolicy.compare(tag,AppVersion.name(c));
+        if(feed!=UpdatePolicy.Feed.NEWER){
+            cleanup(c);
+            record(c,feed==UpdatePolicy.Feed.CURRENT?"最新です":"リリース情報を読み取れませんでした");
+            return false;
+        }
         UpdatePolicy.Asset asset=UpdatePolicy.selectAsset(tag,assets(release.optJSONArray("assets")));
         if(asset==null){record(c,tag+" のAPKが見つかりません");return false;}
         String expected=UpdatePolicy.parseDigest(asset.digest);

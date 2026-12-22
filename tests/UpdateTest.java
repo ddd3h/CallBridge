@@ -23,6 +23,12 @@ public final class UpdateTest {
         check(!UpdatePolicy.isNewer("v0.4.0-rc1","0.3.0"),"pre-release tag");
         check(!UpdatePolicy.isNewer("v0.4.0",null),"unknown installed version");
         check(!UpdatePolicy.isNewer(null,"0.3.0"),"missing tag");
+        // A feed that cannot be read must never look like "up to date"
+        for(String bad:new String[]{null,"","v0.4","v0.4.0-rc1","release-0.4.0","V0.4.0"})
+            check(UpdatePolicy.compare(bad,"0.3.0")==UpdatePolicy.Feed.UNREADABLE,"unreadable feed "+bad);
+        check(UpdatePolicy.compare("v0.3.1","0.3.0")==UpdatePolicy.Feed.NEWER,"newer feed");
+        check(UpdatePolicy.compare("v0.3.0","0.3.0")==UpdatePolicy.Feed.CURRENT,"current feed");
+        check(UpdatePolicy.compare("v0.2.9","0.3.0")==UpdatePolicy.Feed.CURRENT,"older feed");
         // Asset selection
         check("CallBridge-S24-v0.3.1.apk".equals(UpdatePolicy.assetName("v0.3.1")),"asset name");
         check(UpdatePolicy.assetName("latest")==null,"asset name for a bad tag");

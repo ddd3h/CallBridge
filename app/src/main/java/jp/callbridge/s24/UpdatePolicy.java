@@ -36,6 +36,12 @@ final class UpdatePolicy {
         for(int i=0;i<3;i++)if(a[i]!=b[i])return a[i]>b[i];
         return false;
     }
+    enum Feed { UNREADABLE, CURRENT, NEWER }
+    /** What the latest release tag means for the installed version. */
+    static Feed compare(String tag,String installed){
+        if(parseVersion(tag)==null)return Feed.UNREADABLE;
+        return isNewer(tag,installed)?Feed.NEWER:Feed.CURRENT;
+    }
     static String assetName(String tag){
         int[] v=parseVersion(tag);
         return v==null?null:"CallBridge-S24-v"+v[0]+"."+v[1]+"."+v[2]+".apk";

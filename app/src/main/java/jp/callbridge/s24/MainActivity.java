@@ -25,6 +25,8 @@ public final class MainActivity extends Activity {
     private SettingsList.Group display;
     private Button previewButton;
     private M3Switch enabled;
+    private IncomingBar previewBar;
+    private final Runnable hideBar=()->{if(previewBar!=null)previewBar.hide();};
     private String result="";
     private final Runnable refresh=new Runnable(){
         @Override public void run(){
@@ -45,11 +47,13 @@ public final class MainActivity extends Activity {
     }
     @Override protected void onPause(){
         handler.removeCallbacks(refresh);
+        handler.removeCallbacks(hideBar);hideBar.run();
         stopPreview();
         super.onPause();
     }
     private void update(){
         if(level==null)return;
+        if(BridgeService.current!=null)hideBar.run();
         if(BridgeService.current!=null && isPreviewing()){stopPreview();result="";}
         boolean on=Prefs.is(this,Prefs.ENABLED);
         boolean listening=on&&BridgeService.instance!=null && BridgeService.canNotify(this);
@@ -105,6 +109,7 @@ public final class MainActivity extends Activity {
         display.link("バー表示中の着信音",null,null,()->channelSettings(PrioritySound.BAR_SOUND));
         display.link("ロック画面のプレビュー",null,null,()->startActivity(new Intent(this,CallActivity.class)
                 .putExtra("demo",true).putExtra("locked",true)));
+        display.link("着信バーのプレビュー",null,null,this::previewBar);
         SettingsList.Group perms=new SettingsList.Group(page,p,"端末の設定");
         perms.link("通知へのアクセス",null,BridgeService.hasAccess(this),()->open(new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)));
         perms.link("アプリの通知",null,BridgeService.canNotify(this),this::noticePermission);
@@ -212,6 +217,15 @@ public final class MainActivity extends Activity {
         setVolumeControlStream(AudioManager.STREAM_RING);
         preview=new RingEngine(this,s->result=s);
         preview.play(5000);update();
+    }
+    private void previewBar(){
+        if(BridgeService.current!=null){Toast.makeText(this,"着信中は表示できません",Toast.LENGTH_SHORT).show();return;}
+        if(!Settings.canDrawOverlays(this)){overlayPermission();return;}
+        if(previewBar==null)previewBar=new IncomingBar(this);
+        handler.removeCallbacks(hideBar);
+        if(previewBar.demo(Prefs.displayName(this,"佐藤 はるか",false),()->handler.removeCallbacks(hideBar)))
+            handler.postDelayed(hideBar,5000);
+        else Toast.makeText(this,"着信バーを表示できません",Toast.LENGTH_SHORT).show();
     }
     private void stopPreview(){
         if(previewEnd!=0){

@@ -18,8 +18,6 @@ import android.widget.TextView;
 
 final class Ui {
     private Ui(){}
-    // Colours of screens that do not use Palette yet.
-    static final int BG=0xff0d1924, PANEL=0xff182b38, TEXT=0xfff3f8f7, SUB=0xffa9c1c8, MINT=0xff75e4c6, RED=0xfff6a4a6, INK=0xff0e292b;
     static final Typeface MEDIUM=Typeface.create("sans-serif-medium",Typeface.NORMAL);
     static int dp(Context c,float v){return Math.round(v*c.getResources().getDisplayMetrics().density);}
     static GradientDrawable bg(Context c,int fill,int radius){GradientDrawable g=new GradientDrawable(); g.setColor(fill); g.setCornerRadius(dp(c,radius)); return g;}

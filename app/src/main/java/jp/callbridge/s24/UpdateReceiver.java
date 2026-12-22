@@ -52,29 +52,28 @@ public final class UpdateReceiver extends BroadcastReceiver {
         ch.setSound(null,null);ch.enableVibration(false);ch.setShowBadge(false);
         c.getSystemService(NotificationManager.class).createNotificationChannel(ch);
     }
-    private static void post(Context c,int id,String title,String text,PendingIntent tap){
+    private static void post(Context c,String title,String text,PendingIntent tap){
         channel(c);
         Notification n=new Notification.Builder(c,Updater.CHANNEL)
                 .setSmallIcon(R.drawable.ic_update).setContentTitle(title).setContentText(text)
                 .setStyle(new Notification.BigTextStyle().bigText(text))
                 .setContentIntent(tap).setAutoCancel(true).build();
-        try{c.getSystemService(NotificationManager.class).notify(id,n);}catch(SecurityException notAllowed){}
+        try{c.getSystemService(NotificationManager.class).notify(Updater.NOTICE,n);}catch(SecurityException notAllowed){}
     }
     static void askConfirm(Context c,String tag,Intent confirm){
         confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         PendingIntent tap=PendingIntent.getActivity(c,1,confirm,PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT);
-        post(c,Updater.NOTICE_ACTION,"Call Bridge "+tag+" の準備ができました","タップして更新してください。",tap);
+        post(c,"Call Bridge "+tag+" の準備ができました","タップして更新してください。",tap);
     }
     static void askPermission(Context c,String tag){
         Intent settings=new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,Uri.parse("package:"+c.getPackageName()))
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         PendingIntent tap=PendingIntent.getActivity(c,2,settings,PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT);
-        post(c,Updater.NOTICE_ACTION,"Call Bridge "+tag+" に更新できます","更新するには、アプリのインストールを許可してください。",tap);
+        post(c,"Call Bridge "+tag+" に更新できます","更新するには、アプリのインストールを許可してください。",tap);
     }
     static void done(Context c,String version){
-        c.getSystemService(NotificationManager.class).cancel(Updater.NOTICE_ACTION);
         Intent open=new Intent(c,MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         PendingIntent tap=PendingIntent.getActivity(c,3,open,PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT);
-        post(c,Updater.NOTICE_DONE,"Call Bridge v"+version+" に更新しました","タップすると設定を確認できます。",tap);
+        post(c,"Call Bridge v"+version+" に更新しました","タップすると設定を確認できます。",tap);
     }
 }

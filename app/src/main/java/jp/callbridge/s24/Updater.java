@@ -29,7 +29,8 @@ import java.util.concurrent.atomic.AtomicBoolean;
 /** Finds, downloads, verifies and installs a newer GitHub release on one background thread. */
 final class Updater {
     static final String CHANNEL="update_v1";
-    static final int NOTICE_ACTION=3030, NOTICE_DONE=3031;
+    /** One slot for every update notification: Android bundles several, and tapping a bundle can open the wrong one. */
+    static final int NOTICE=3030;
     private static final ExecutorService worker=Executors.newSingleThreadExecutor();
     private static final AtomicBoolean running=new AtomicBoolean();
     private Updater(){}
@@ -149,7 +150,6 @@ final class Updater {
         params.setAppPackageName(c.getPackageName());
         params.setSize(apk.length());
         if(Build.VERSION.SDK_INT>=31)params.setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED);
-        if(Build.VERSION.SDK_INT>=34)params.setRequestUpdateOwnership(true);
         // Drop sessions that still wait for a confirmation, so only the newest one can be installed.
         Prefs.setLong(c,Prefs.UPDATE_SESSION,-1); // their cancelled results are ignored
         for(PackageInstaller.SessionInfo old:installer.getMySessions()){

@@ -20,3 +20,6 @@ local.properties
 .env
 .env.*
 .DS_Store
+
+# Local design notes (superpowers specs and plans)
+docs/superpowers/

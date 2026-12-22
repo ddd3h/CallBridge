@@ -76,7 +76,7 @@ public final class MainActivity extends Activity {
         top.addView(icon,new LinearLayout.LayoutParams(dp(this,40),dp(this,40)));
         TextView title=text(this,"Call Bridge",24,TEXT,true);
         title.setPadding(dp(this,12),0,0,0);top.addView(title,new LinearLayout.LayoutParams(0,-2,1));
-        top.addView(text(this,"v0.2.3",13,SUB,false));
+        top.addView(text(this,"v"+AppVersion.name(this),13,SUB,false));
         add(page,top);gap(page,20);
         LinearLayout hero=card(page);
         GradientDrawable g=new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{0xff184858,0xff19334d,0xff192f43});

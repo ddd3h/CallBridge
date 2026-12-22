@@ -17,72 +17,64 @@ final class CallArt {
     private CallArt() {}
     static final int ANSWER=0, DECLINE=1, CLOSE=2, OPEN=3, VIDEO=4, SILENT=5, TICK=6;
 
+    /** A dark wash tinted with the wallpaper colour, lighter at the top. */
     static final class Sky extends FrameLayout {
         private final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG | Paint.DITHER_FLAG);
-        private Shader base, cyan, cobalt, dusk;
-        Sky(Context c) { super(c); setWillNotDraw(false); }
-        private Shader glow(float cx, float cy, float radius, int color) {
-            return new RadialGradient(cx,cy,radius,color,color & 0x00ffffff,Shader.TileMode.CLAMP);
-        }
+        private final Palette p;
+        private Shader base, glow;
+        Sky(Context c,Palette palette) { super(c); p=palette; setWillNotDraw(false); }
         @Override protected void onSizeChanged(int w,int h,int oldW,int oldH) {
             super.onSizeChanged(w,h,oldW,oldH);
             if(w<=0 || h<=0)return;
-            base=new LinearGradient(0,0,w*.5f,h,new int[]{0xff142844,0xff15374f,0xff102033,0xff081320},
-                    new float[]{0,.36f,.73f,1},Shader.TileMode.CLAMP);
-            float scale=Math.max(w,h*.62f);
-            cyan=glow(-.09f*w,h*.33f,.85f*scale,0xb329acac);
-            cobalt=glow(1.15f*w,.51f*h,.88f*scale,0x9d4162c5);
-            dusk=glow(w*.81f,-.08f*h,.66f*scale,0x555356b2);
+            base=new LinearGradient(0,0,0,h,new int[]{Tones.mix(p.surface,p.primaryContainer,.9),
+                    Tones.mix(p.surface,p.primaryContainer,.35),p.surface},new float[]{0,.45f,1},Shader.TileMode.CLAMP);
+            glow=new RadialGradient(w*.5f,h*.2f,Math.max(w,h)*.55f,Ui.alpha(p.primary,.22f),Ui.alpha(p.primary,0),Shader.TileMode.CLAMP);
         }
         private void layer(Canvas canvas,Shader shader){paint.setShader(shader);canvas.drawPaint(paint);}
         @Override protected void onDraw(Canvas canvas){
             super.onDraw(canvas);
-            layer(canvas,base);layer(canvas,cyan);layer(canvas,cobalt);layer(canvas,dusk);
+            if(base==null)return;
+            layer(canvas,base);layer(canvas,glow);
         }
     }
 
+    /** A primary-container circle with the caller's initial, or a person shape when there is none. */
     static final class Avatar extends View {
         private final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG | Paint.DITHER_FLAG);
-        private final Shader halo=new RadialGradient(0,0,100,new int[]{0x3fc8fffb,0x30a7e7ff,0x0095e6ff},
-                new float[]{0,.63f,1},Shader.TileMode.CLAMP);
-        private final Shader core=new LinearGradient(-47,-78,45,74,
-                new int[]{0xff9bdedc,0xff5094b4,0xff3d658e},null,Shader.TileMode.CLAMP);
-        private final Shader outline=new LinearGradient(-62,-66,52,63,0xbaffffff,0x18ffffff,Shader.TileMode.CLAMP);
-        private final Shader person=new LinearGradient(0,-47,0,70,0xffffffff,0x99ffffff,Shader.TileMode.CLAMP);
         private final Typeface face=Typeface.create("sans-serif-medium",Typeface.NORMAL);
+        private final Palette p;
+        private final boolean halo;
         private String initial="";
-        Avatar(Context c){ super(c); setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO); }
-        void setInitial(String value){if(!initial.equals(value)){initial=value;invalidate();}}
-        private void ring(Canvas c,float radius,float width,int color){
-            paint.setShader(null);paint.setStyle(Paint.Style.STROKE);paint.setStrokeWidth(width);
-            paint.setColor(color);c.drawCircle(0,0,radius,paint);
+        Avatar(Context c,Palette palette,boolean halo){
+            super(c);p=palette;this.halo=halo;setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
         }
+        void setInitial(String value){if(!initial.equals(value)){initial=value;invalidate();}}
         @Override protected void onDraw(Canvas c){
             c.save();
             c.translate(getWidth()*.5f,getHeight()*.5f);
             float k=Math.min(getWidth(),getHeight())/200f;c.scale(k,k);
-            paint.setColor(Color.WHITE);paint.setStyle(Paint.Style.FILL);
-            paint.setShader(halo);c.drawCircle(0,0,100,paint);
-            ring(c,92,.8f,0x33d6ebff);
-            ring(c,82,1,0x60caf6ff);
-            paint.setStyle(Paint.Style.FILL);paint.setColor(Color.WHITE);paint.setShader(core);
-            c.drawCircle(0,0,73,paint);
-            paint.setStyle(Paint.Style.STROKE);paint.setShader(outline);paint.setStrokeWidth(1.6f);
-            c.drawCircle(0,0,73,paint);
-            paint.setStyle(Paint.Style.FILL);
+            if(!halo)c.scale(1.25f,1.25f);
+            paint.setShader(null);paint.setStyle(Paint.Style.FILL);
+            if(halo){paint.setColor(Ui.alpha(p.primary,.16f));c.drawCircle(0,0,98,paint);}
+            paint.setColor(p.primaryContainer);c.drawCircle(0,0,80,paint);
+            paint.setColor(p.onPrimaryContainer);
             if(initial.isEmpty()){
-                paint.setShader(person);
-                c.drawCircle(0,-18,21.5f,paint);
-                c.drawRoundRect(-42,13,42,47,34,30,paint);
+                c.drawCircle(0,-20,23,paint);
+                c.drawRoundRect(-45,14,45,50,36,32,paint);
             }else{
-                paint.setShader(null);paint.setColor(0xfff5ffff);paint.setTextAlign(Paint.Align.CENTER);
-                paint.setTypeface(face);paint.setTextSize(68);
+                paint.setTextAlign(Paint.Align.CENTER);paint.setTypeface(face);paint.setTextSize(72);
                 float length=paint.measureText(initial);
-                if(length>104)paint.setTextSize(68*104/length);
+                if(length>112)paint.setTextSize(72*112/length);
                 c.drawText(initial,0,-(paint.ascent()+paint.descent())*.5f,paint);
             }
             c.restore();
         }
+    }
+
+    /** The first letter or digit of a shown name, upper-cased; empty when there is none. */
+    static String initial(String identity){
+        if(identity==null || identity.isEmpty() || !Character.isLetterOrDigit(identity.codePointAt(0)))return "";
+        return new String(Character.toChars(Character.toUpperCase(identity.codePointAt(0))));
     }
 
     /** Small vector glyphs use a 32-unit coordinate space. */
@@ -97,6 +89,7 @@ final class CallArt {
             paint.setColor(Color.WHITE);setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
         }
         void setKind(int value){kind=value;invalidate();}
+        void setColor(int color){paint.setColor(color);invalidate();}
         @Override protected void onDraw(Canvas c){
             c.save();
             c.translate(getWidth()*.5f,getHeight()*.5f);

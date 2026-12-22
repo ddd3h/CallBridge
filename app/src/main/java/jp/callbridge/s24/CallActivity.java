@@ -34,6 +34,7 @@ public final class CallActivity extends Activity {
     private long token;
     private TextView who, muteText;
     private CallArt.Avatar avatar;
+    private Palette p;
     private CallArt.Glyph muteIcon;
     private LinearLayout muteButton;
     private static final int BOTH = ViewGroup.LayoutParams.MATCH_PARENT, WRAP = ViewGroup.LayoutParams.WRAP_CONTENT;
@@ -118,11 +119,7 @@ public final class CallActivity extends Activity {
         String display = identity.isEmpty() ? "着信中" : identity;
         if (TextUtils.equals(display, who.getText())) return;
         who.setText(display);
-        String initial = "";
-        if (!identity.isEmpty() && Character.isLetterOrDigit(identity.codePointAt(0))) {
-            initial = new String(Character.toChars(Character.toUpperCase(identity.codePointAt(0))));
-        }
-        avatar.setInitial(initial);
+        avatar.setInitial(CallArt.initial(identity));
     }
     private int dp(float value) { return Ui.dp(this, value); }
     private TextView label(String text, int sp, int color) {
@@ -149,9 +146,11 @@ public final class CallActivity extends Activity {
         int width = getResources().getConfiguration().screenWidthDp;
         int height = getResources().getConfiguration().screenHeightDp;
         boolean wide = width > height && width >= 560;
-        boolean compact = wide || height < 635;
+        // About 115dp of the layout is text, which grows with the font scale.
+        boolean compact = wide || height < 520 + 115 * getResources().getConfiguration().fontScale;
         int pad = width < 340 ? 12 : 22;
-        CallArt.Sky root = new CallArt.Sky(this);
+        p = Palette.dark(this);
+        CallArt.Sky root = new CallArt.Sky(this, p);
         ScrollView scroll = new ScrollView(this); scroll.setFillViewport(true);
         scroll.setVerticalScrollBarEnabled(false); scroll.setOverScrollMode(View.OVER_SCROLL_IF_CONTENT_SCROLLS);
         Ui.pad(scroll, pad, compact ? 10 : 14);
@@ -162,35 +161,34 @@ public final class CallActivity extends Activity {
         LinearLayout head = stack();
         if (!wide) flex(shell, 4, 1.2f);
         if (demo) {
-            TextView demoTag = label(slider ? "ロック画面のプレビュー" : "プレビュー",13,0xffecf7ff);
+            TextView demoTag = label(slider ? "ロック画面のプレビュー" : "プレビュー",13,p.onSurface);
             demoTag.setLetterSpacing(.04f);
-            Ui.pad(demoTag,13,5);demoTag.setBackground(Ui.bg(this,0x20ffffff,24));
-            head.addView(demoTag);Ui.gap(head,compact ? 8 : 14);
+            Ui.pad(demoTag,13,5);demoTag.setBackground(Ui.bg(this,Ui.alpha(p.onSurface,.12f),24));
+            head.addView(demoTag,new LinearLayout.LayoutParams(WRAP,WRAP));Ui.gap(head,compact ? 8 : 14);
         }
-        avatar = new CallArt.Avatar(this);
+        avatar = new CallArt.Avatar(this, p, true);
         int size = compact ? 106 : Math.min(212, Math.max(146, width/2));
         head.addView(avatar,new LinearLayout.LayoutParams(dp(size),dp(size)));
         Ui.gap(head,compact ? 6 : 15);
-        who = label("",compact ? 29 : 38,Color.WHITE);
+        who = label("",compact ? 28 : 36,p.onSurface);
         who.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));
         who.setMaxLines(2); who.setEllipsize(TextUtils.TruncateAt.END);
-        who.setShadowLayer(dp(8),0,dp(1),0x3c0c3145);
         head.addView(who,new LinearLayout.LayoutParams(BOTH,WRAP));
         updateIdentity(c);
         Ui.gap(head,compact ? 7 : 12);
         LinearLayout kind = Ui.row(this);kind.setGravity(Gravity.CENTER);
         CallArt.Glyph glyph = new CallArt.Glyph(this, video ? CallArt.VIDEO : CallArt.ANSWER, .9f);
-        glyph.setAlpha(.86f);kind.addView(glyph,dp(19),dp(19));
-        TextView type = label(video ? "LINE ビデオ通話" : "LINE 音声通話",17,0xffdeeff9);
+        glyph.setColor(p.onSurfaceVariant);kind.addView(glyph,dp(19),dp(19));
+        TextView type = label(video ? "LINE ビデオ通話" : "LINE 音声通話",17,p.onSurfaceVariant);
         type.setLetterSpacing(.025f);type.setPadding(dp(7),0,0,0);kind.addView(type);
         head.addView(kind);
         if (wide) shell.addView(head,new LinearLayout.LayoutParams(0,WRAP,1));
         else { Ui.add(shell,head); flex(shell,20,2f); }
         LinearLayout controls = stack();
         muteButton = Ui.row(this);muteButton.setGravity(Gravity.CENTER);muteButton.setMinimumHeight(dp(48));
-        Ui.pad(muteButton,18,8);muteButton.setBackground(ripple(0x21ffffff,40));
-        muteIcon = new CallArt.Glyph(this,CallArt.SILENT,1f);muteButton.addView(muteIcon,dp(20),dp(20));
-        muteText = label("消音",15,Color.WHITE);muteText.setPadding(dp(7),0,0,0);muteButton.addView(muteText);
+        Ui.pad(muteButton,18,8);muteButton.setBackground(ripple(p.secondaryContainer,40));
+        muteIcon = new CallArt.Glyph(this,CallArt.SILENT,1f);muteIcon.setColor(p.onSecondaryContainer);muteButton.addView(muteIcon,dp(20),dp(20));
+        muteText = label("消音",15,p.onSecondaryContainer);muteText.setPadding(dp(7),0,0,0);muteButton.addView(muteText);
         muteButton.setContentDescription("補助着信音を消音");muteButton.setFocusable(true);
         muteButton.setOnClickListener(v -> silence());
         int maxControls = Math.min(412,Math.max(220,(width-2*pad)/(wide ? 2 : 1)));
@@ -202,9 +200,11 @@ public final class CallActivity extends Activity {
             Ui.pad(decline,10,8); Ui.pad(muteButton,10,8);
             String text = canDecline ? "拒否" : "閉じる";
             decline.setContentDescription(canDecline ? text : "補助画面を閉じる");
-            decline.setBackground(ripple(canDecline ? 0xffe64a55 : 0xff48596e,40));
-            decline.addView(new CallArt.Glyph(this,canDecline ? CallArt.DECLINE : CallArt.CLOSE,1),dp(23),dp(23));
-            TextView actionLabel = label(text,15,Color.WHITE);
+            decline.setBackground(ripple(canDecline ? Palette.DECLINE : p.surfaceContainerHighest,40));
+            CallArt.Glyph declineIcon = new CallArt.Glyph(this,canDecline ? CallArt.DECLINE : CallArt.CLOSE,1);
+            declineIcon.setColor(canDecline ? Color.WHITE : p.onSurface);
+            decline.addView(declineIcon,dp(23),dp(23));
+            TextView actionLabel = label(text,15,canDecline ? Color.WHITE : p.onSurface);
             actionLabel.setPadding(dp(7),0,0,0);decline.addView(actionLabel);
             decline.setOnClickListener(v -> {
                 v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
@@ -215,7 +215,7 @@ public final class CallActivity extends Activity {
             tools.addView(muteButton,new LinearLayout.LayoutParams(0,WRAP,1));
             controls.addView(tools,new LinearLayout.LayoutParams(dp(Math.min(maxControls,264)),WRAP));
             Ui.gap(controls,compact?21:34);
-            SwipeAnswer swipe = new SwipeAnswer(this,video,compact,v -> {
+            SwipeAnswer swipe = new SwipeAnswer(this,p,video,compact,v -> {
                 if (demo) finish(); else action(false);
             });
             controls.addView(swipe,new LinearLayout.LayoutParams(dp(maxControls),WRAP));
@@ -225,11 +225,11 @@ public final class CallActivity extends Activity {
             LinearLayout actions = Ui.row(this); actions.setGravity(Gravity.TOP);
             int d = compact || width < 345 ? 70 : 80;
             actions.addView(control(canDecline ? CallArt.DECLINE : CallArt.CLOSE,
-                    canDecline ? "拒否" : "画面を閉じる",canDecline ? 0xfff1525d : 0xff48596e,d,
+                    canDecline ? "拒否" : "画面を閉じる",canDecline ? Palette.DECLINE : p.surfaceContainerHighest,canDecline ? Color.WHITE : p.onSurface,d,
                     v -> { if (demo || !canDecline) closeScreen(); else action(true); }),
                     new LinearLayout.LayoutParams(0,WRAP,1));
             actions.addView(control(!canAnswer ? CallArt.OPEN : video ? CallArt.VIDEO : CallArt.ANSWER,
-                    canAnswer ? "応答" : "LINEを開く",0xff16b875,d,
+                    canAnswer ? "応答" : "LINEを開く",Palette.ANSWER,Color.WHITE,d,
                     v -> { if (demo) finish(); else action(false); }),
                     new LinearLayout.LayoutParams(0,WRAP,1));
             controls.addView(actions,new LinearLayout.LayoutParams(dp(maxControls),WRAP));
@@ -237,15 +237,16 @@ public final class CallActivity extends Activity {
         if (muted) markMuted();
         if (!canDecline || !canAnswer) {
             Ui.gap(controls,16);
-            controls.addView(label(!canAnswer ? "LINEで着信に応答できます" : "画面を閉じても着信は続きます",13,0xffcdddea));
+            controls.addView(label(!canAnswer ? "LINEで着信に応答できます" : "画面を閉じても着信は続きます",13,p.onSurfaceVariant));
         }
         if (wide) shell.addView(controls,new LinearLayout.LayoutParams(0,WRAP,1));
         else {Ui.add(shell,controls);flex(shell,compact? 5 : 25,.64f);}
         setContentView(root);
     }
-    private LinearLayout control(int icon, String title, int color, int diameter, View.OnClickListener action) {
+    private LinearLayout control(int icon, String title, int color, int ink, int diameter, View.OnClickListener action) {
         LinearLayout target = stack();
         CallArt.Glyph symbol = new CallArt.Glyph(this,icon,.50f);
+        symbol.setColor(ink);
         symbol.setBackground(ripple(color,diameter/2));
         symbol.setElevation(dp(4));
         symbol.setFocusable(true);symbol.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_YES);
@@ -254,7 +255,7 @@ public final class CallActivity extends Activity {
         });
         target.addView(symbol,new LinearLayout.LayoutParams(dp(diameter),dp(diameter)));
         Ui.gap(target,10);
-        TextView caption = label(title,16,Color.WHITE);
+        TextView caption = label(title,16,p.onSurface);
         caption.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         caption.setOnClickListener(v -> symbol.performClick());target.addView(caption);
         return target;

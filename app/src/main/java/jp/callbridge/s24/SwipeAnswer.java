@@ -1,7 +1,6 @@
 package jp.callbridge.s24;
 
 import android.content.Context;
-import android.graphics.Color;
 import android.graphics.drawable.GradientDrawable;
 import android.util.TypedValue;
 import android.view.Gravity;
@@ -20,7 +19,7 @@ final class SwipeAnswer extends FrameLayout {
     private final int inset;
     private int pointer = -1;
     private float start;
-    SwipeAnswer(Context c,boolean video,boolean small,OnClickListener answer) {
+    SwipeAnswer(Context c,Palette p,boolean video,boolean small,OnClickListener answer) {
         super(c);
         setLayoutDirection(LAYOUT_DIRECTION_LTR);
         setFocusable(true);setClickable(true);
@@ -30,22 +29,22 @@ final class SwipeAnswer extends FrameLayout {
         int d=Ui.dp(c,small?56:62);
         inset=Ui.dp(c,6);
         setMinimumHeight(d+inset*2);
-        GradientDrawable track=new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
-                new int[]{0x5035c0a2,0x3459acb5,0x27ffffff});
-        track.setCornerRadius(d);track.setStroke(Ui.dp(c,1),0x45d6fff9);
+        GradientDrawable track=new GradientDrawable();
+        track.setColor(p.surfaceContainerHigh);
+        track.setCornerRadius(d);track.setStroke(Ui.dp(c,1),Ui.alpha(p.outlineVariant,.6f));
         setBackground(track);
         prompt=new TextView(c);
         prompt.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
         prompt.setText("スライドで応答  →");
         prompt.setGravity(Gravity.CENTER);
         prompt.setMaxLines(1);
-        prompt.setTextColor(0xfff1fffc);
+        prompt.setTextColor(p.onSurface);
         prompt.setAutoSizeTextTypeUniformWithConfiguration(11,17,1,TypedValue.COMPLEX_UNIT_SP);
         LayoutParams lp=new LayoutParams(LayoutParams.MATCH_PARENT,d,Gravity.CENTER_VERTICAL);
         lp.leftMargin=d+inset*2;lp.rightMargin=Ui.dp(c,14);
         addView(prompt,lp);
         knob=new CallArt.Glyph(c,video?CallArt.VIDEO:CallArt.ANSWER,.5f);
-        knob.setBackground(Ui.bg(c,0xff16b875,(int)Math.ceil(d/c.getResources().getDisplayMetrics().density)));
+        knob.setBackground(Ui.bg(c,Palette.ANSWER,(int)Math.ceil(d/c.getResources().getDisplayMetrics().density)));
         knob.setElevation(Ui.dp(c,3));
         LayoutParams k=new LayoutParams(d,d,Gravity.LEFT|Gravity.CENTER_VERTICAL);
         k.leftMargin=inset;addView(knob,k);

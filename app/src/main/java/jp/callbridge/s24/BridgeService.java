@@ -124,7 +124,7 @@ public final class BridgeService extends NotificationListenerService {
         if(b!=null)b.handler.post(()->{if(current!=null && current.token==token)b.end();});
     }
     @Override public void onListenerConnected(){
-        instance=this;makeChannel(this);
+        instance=this;makeChannel(this);UpdateJob.schedule(this);
         // Do not replay notifications present before connection.
         try {
             for(StatusBarNotification n:getActiveNotifications()) if(LINE.equals(n.getPackageName()) && Notification.CATEGORY_CALL.equals(n.getNotification().category))seen.add(n.getKey());

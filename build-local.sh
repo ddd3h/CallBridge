@@ -22,6 +22,13 @@ mkdir -p "$out"
 rm -rf "$out/classes" "$out/generated" "$out/dex" "$out/testclasses" "$out/override"
 mkdir -p "$out"/{classes,generated,dex,testclasses,override}
 sed "s/<manifest /<manifest package=\"jp.callbridge.s24\" android:versionCode=\"$version_code\" android:versionName=\"$version_name\" /" app/src/main/AndroidManifest.xml > "$out/AndroidManifest.xml"
+if [[ -n "${CALLBRIDGE_UPDATE_URL:-}" ]]; then
+    # Test builds only: read the release feed from a local server over plain HTTP.
+    sed "s#https://api.github.com/repos/ddd3h/CallBridge/releases/latest#$CALLBRIDGE_UPDATE_URL#" "$src/UpdateConfig.java" > "$out/override/UpdateConfig.java"
+    grep -qF "$CALLBRIDGE_UPDATE_URL" "$out/override/UpdateConfig.java"
+    sed -i 's/<application /<application android:usesCleartextTraffic="true" /' "$out/AndroidManifest.xml"
+    echo "Test build: update feed $CALLBRIDGE_UPDATE_URL"
+fi
 "$tools/aapt2" compile --dir app/src/main/res -o "$out/res.zip"
 "$tools/aapt2" link -I "$androidjar" --manifest "$out/AndroidManifest.xml" --java "$out/generated" --min-sdk-version 29 --target-sdk-version 35 -o "$out/unsigned.apk" "$out/res.zip"
 sources=()

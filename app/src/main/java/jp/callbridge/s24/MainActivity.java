@@ -9,12 +9,13 @@ import android.media.AudioManager;
 import android.net.Uri;
 import android.os.*;
 import android.provider.Settings;
+import android.text.format.DateFormat;
 import android.view.*;
 import android.widget.*;
 
 public final class MainActivity extends Activity {
     private static final String DIAG_TEXT="直近のLINE通知の種類と操作の有無を一時表示します。";
-    private static final String FOOTER="LINE非公式の補助アプリです。通知アクセスは他のアプリの通知も読める権限です。連携に使うのはLINEの通知だけで、通知内容を保存したり外部へ送信したりしません。";
+    private static final String FOOTER="LINE非公式の補助アプリです。通知アクセスは他のアプリの通知も読める権限です。連携に使うのはLINEの通知だけで、通知内容を保存したり外部へ送信したりしません。インターネットには、アプリの更新を確認するときだけ接続します（接続先はGitHubのみ）。";
     private final Handler handler=new Handler(Looper.getMainLooper());
     private RingEngine preview;
     private long previewEnd;
@@ -22,6 +23,7 @@ public final class MainActivity extends Activity {
     private boolean isPreviewing(){return preview!=null || previewEnd!=0;}
     private TextView level,status,previewInfo;
     private SettingsList.Tile barTile,lastTile,diagTile,lockNameTile;
+    private SettingsList.Tile checkTile;
     private SettingsList.Group display;
     private Button previewButton;
     private M3Switch enabled;
@@ -43,6 +45,10 @@ public final class MainActivity extends Activity {
     @Override protected void onResume(){
         super.onResume();
         render();
+        UpdateJob.schedule(this);
+        boolean waiting=Prefs.is(this,Prefs.UPDATE_WAITING)&&getPackageManager().canRequestPackageInstalls();
+        boolean stale=System.currentTimeMillis()-Prefs.getLong(this,Prefs.LAST_CHECK)>24L*60*60*1000;
+        if(Prefs.is(this,Prefs.AUTO_UPDATE)&&(waiting||stale))Updater.check(this,true,null);
         handler.removeCallbacks(refresh);handler.post(refresh);
     }
     @Override protected void onPause(){
@@ -72,6 +78,10 @@ public final class MainActivity extends Activity {
         previewButton.setText(isPreviewing()?"試聴を停止":"着信音を試す");
         previewInfo.setVisibility(result.isEmpty()?View.GONE:View.VISIBLE);
         previewInfo.setText(result);
+        String state=Updater.status(this);
+        long last=Prefs.getLong(this,Prefs.LAST_CHECK);
+        String when=last==0?"まだ確認していません":"最終確認: "+DateFormat.format("M月d日 H:mm",last);
+        checkTile.setDetail(state.isEmpty()?when:state+"\n"+when);
     }
     private void render(){
         p=Palette.of(this);
@@ -115,6 +125,17 @@ public final class MainActivity extends Activity {
         perms.link("アプリの通知",null,BridgeService.canNotify(this),this::noticePermission);
         if(Build.VERSION.SDK_INT>=34)perms.link("全画面通知",null,BridgeService.fullAllowed(this),this::fullPermission);
         perms.link("サウンド設定",null,null,()->open(new Intent(Settings.ACTION_SOUND_SETTINGS)));
+        SettingsList.Group updates=new SettingsList.Group(page,p,"アプリの更新");
+        updates.toggle("自動で更新","1日1回、新しいバージョンを確認して自動でインストールします。",Prefs.AUTO_UPDATE,()->UpdateJob.schedule(this));
+        checkTile=updates.tile("今すぐ確認","");
+        checkTile.trailing("確認",p.primary);
+        checkTile.setOnClickListener(v->{
+            if(!Updater.check(this,false,null))Toast.makeText(this,"確認中です",Toast.LENGTH_SHORT).show();
+            update();
+        });
+        updates.link("アプリのインストールを許可","自動更新でAPKをインストールするために必要です。",
+                getPackageManager().canRequestPackageInstalls(),
+                ()->open(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,Uri.parse("package:"+getPackageName()))));
         SettingsList.Group details=new SettingsList.Group(page,p,"診断");
         diagTile=details.toggle("通知の種類を診断する",DIAG_TEXT,Prefs.DIAG,()->{
             if(!Prefs.is(this,Prefs.DIAG))BridgeService.diagnostic="まだLINEの通知を確認していません。";

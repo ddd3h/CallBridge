@@ -3,6 +3,7 @@ package jp.callbridge.s24;
 import android.app.KeyguardManager;
 import android.content.Context;
 import android.content.res.ColorStateList;
+import android.graphics.Bitmap;
 import android.graphics.Color;
 import android.graphics.PixelFormat;
 import android.graphics.drawable.RippleDrawable;
@@ -28,6 +29,7 @@ final class IncomingBar {
     private final KeyguardManager keyguard;
     private final PowerManager power;
     private View bar;
+    private CallArt.Avatar avatar;
     private String label;
     private long token;
     private int width, controls, density;
@@ -62,6 +64,7 @@ final class IncomingBar {
     void hide() {
         View old = bar;
         bar = null;
+        avatar = null;
         label = null;
         token = 0;
         demoClosed = null;
@@ -103,13 +106,17 @@ final class IncomingBar {
             }
             String identity = Prefs.displayName(ctx, data.name, false);
             String next = identity.isEmpty() ? "LINE着信" : identity;
+            Bitmap photo = Prefs.showPhoto(ctx, false) ? data.photo : null;
             int options = (data.answer != null ? 1 : 0) | (data.decline != null ? 2 : 0) | (data.video ? 4 : 0);
             int w = barWidth();
             if (w < dp(228)) { hide(); return; }
             int dpi = ctx.getResources().getConfiguration().densityDpi;
             float scale = ctx.getResources().getConfiguration().fontScale;
             if (bar != null && bar.isAttachedToWindow() && token == data.token && width == w
-                    && controls == options && next.equals(label) && dpi == density && scale == fontScale) return;
+                    && controls == options && next.equals(label) && dpi == density && scale == fontScale) {
+                avatar.setPhoto(photo);
+                return;
+            }
             hide();
             token = data.token;
             label = next;
@@ -118,6 +125,7 @@ final class IncomingBar {
             density = dpi;
             fontScale = scale;
             bar = build(next, CallArt.initial(identity), data.video, data.answer != null, data.decline != null, data.token, false);
+            avatar.setPhoto(photo);
             if (!unlocked()) { hide(); return; }
             wm.addView(bar, params(w, false));
         } catch (RuntimeException invalidWindow) { hide(); }
@@ -175,7 +183,7 @@ final class IncomingBar {
         row.setPadding(dp(12), dp(10), dp(10), dp(10));
         row.setBackground(Ui.bg(ctx, p.surfaceContainerHigh, 28));
         row.setElevation(dp(6));
-        CallArt.Avatar avatar = new CallArt.Avatar(ctx, p, false);
+        avatar = new CallArt.Avatar(ctx, p, false);
         avatar.setInitial(initial);
         row.addView(avatar, dp(40), dp(40));
         LinearLayout info = Ui.col(ctx);

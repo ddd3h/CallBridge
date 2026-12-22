@@ -1,9 +1,12 @@
 package jp.callbridge.s24;
 
 import android.content.Context;
+import android.graphics.Bitmap;
+import android.graphics.BitmapShader;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.LinearGradient;
+import android.graphics.Matrix;
 import android.graphics.Paint;
 import android.graphics.Path;
 import android.graphics.RadialGradient;
@@ -12,7 +15,7 @@ import android.graphics.Typeface;
 import android.view.View;
 import android.widget.FrameLayout;
 
-/** Locally drawn call artwork. No caller photos or other app assets are accessed. */
+/** Locally drawn call artwork. The only outside picture is the caller's photo, passed in by the caller. */
 final class CallArt {
     private CallArt() {}
     static final int ANSWER=0, DECLINE=1, CLOSE=2, OPEN=3, VIDEO=4, SILENT=5, TICK=6;
@@ -38,17 +41,31 @@ final class CallArt {
         }
     }
 
-    /** A primary-container circle with the caller's initial, or a person shape when there is none. */
+    /** The caller's photo in a circle; without one, their initial, or a person shape when there is no name either. */
     static final class Avatar extends View {
         private final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG | Paint.DITHER_FLAG);
         private final Typeface face=Typeface.create("sans-serif-medium",Typeface.NORMAL);
         private final Palette p;
         private final boolean halo;
         private String initial="";
+        private Bitmap photo;
+        private Shader photoShader;
         Avatar(Context c,Palette palette,boolean halo){
             super(c);p=palette;this.halo=halo;setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
         }
         void setInitial(String value){if(!initial.equals(value)){initial=value;invalidate();}}
+        /** A square picture, or null to show the initial again. */
+        void setPhoto(Bitmap value){
+            if(photo==value)return;
+            photo=value;photoShader=null;
+            if(value!=null){
+                photoShader=new BitmapShader(value,Shader.TileMode.CLAMP,Shader.TileMode.CLAMP);
+                Matrix fit=new Matrix();
+                fit.setScale(160f/value.getWidth(),160f/value.getHeight());fit.postTranslate(-80,-80);
+                photoShader.setLocalMatrix(fit);
+            }
+            invalidate();
+        }
         @Override protected void onDraw(Canvas c){
             c.save();
             c.translate(getWidth()*.5f,getHeight()*.5f);
@@ -58,7 +75,11 @@ final class CallArt {
             if(halo){paint.setColor(Ui.alpha(p.primary,.16f));c.drawCircle(0,0,98,paint);}
             paint.setColor(p.primaryContainer);c.drawCircle(0,0,80,paint);
             paint.setColor(p.onPrimaryContainer);
-            if(initial.isEmpty()){
+            if(photoShader!=null){
+                paint.setShader(photoShader);paint.setFilterBitmap(true);
+                c.drawCircle(0,0,80,paint);
+                paint.setShader(null);
+            }else if(initial.isEmpty()){
                 c.drawCircle(0,-20,23,paint);
                 c.drawRoundRect(-45,14,45,50,36,32,paint);
             }else{

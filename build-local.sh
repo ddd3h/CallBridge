@@ -15,8 +15,8 @@ version_name=$(sed -n "s/^ *versionName '\([0-9][0-9.]*\)' *$/\1/p" app/build.gr
 if [[ -z "$version_code" || -z "$version_name" ]]; then echo 'Cannot read versionCode and versionName from app/build.gradle.' >&2; exit 1; fi
 src=app/src/main/java/jp/callbridge/s24
 # Pure-Java policies and the JVM tests that cover them.
-policies=(CallClassifier RingPolicy CallerName DisplayPolicy Tones UpdatePolicy)
-tests=(ClassifierTest RingTest CallerNameTest DisplayTest ToneTest UpdateTest)
+policies=(CallClassifier RingPolicy CallerName DisplayPolicy Tones PhotoPolicy UpdatePolicy)
+tests=(ClassifierTest RingTest CallerNameTest DisplayTest ToneTest PhotoTest UpdateTest)
 out="$PWD/local-build"
 mkdir -p "$out"
 rm -rf "$out/classes" "$out/generated" "$out/dex" "$out/testclasses" "$out/override"

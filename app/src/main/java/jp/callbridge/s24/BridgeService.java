@@ -2,6 +2,7 @@ package jp.callbridge.s24;
 
 import android.app.*;
 import android.content.*;
+import android.graphics.Bitmap;
 import android.media.*;
 import android.os.*;
 import android.provider.Settings;
@@ -15,6 +16,7 @@ public final class BridgeService extends NotificationListenerService {
     static volatile BridgeService instance;
     static volatile CallData current;
     static volatile String diagnostic="まだLINEの通知を確認していません。";
+    static volatile String lastPhoto="まだ着信はありません";
     private final Handler handler=new Handler(Looper.getMainLooper());
     private final HashSet<String> seen=new HashSet<>();
     private RingEngine sound;
@@ -86,8 +88,11 @@ public final class BridgeService extends NotificationListenerService {
         final PendingIntent answer, decline, open;
         final long token;
         final boolean video;
-        CallData(String key,String name,String lockName,PendingIntent answer,PendingIntent decline,PendingIntent open,long token,boolean video){
+        /** lockPhoto comes from the newest notification only, like lockName. */
+        final Bitmap photo, lockPhoto;
+        CallData(String key,String name,String lockName,Bitmap photo,Bitmap lockPhoto,PendingIntent answer,PendingIntent decline,PendingIntent open,long token,boolean video){
             this.key=key;this.name=name;this.lockName=lockName;this.answer=answer;this.decline=decline;this.open=open;this.token=token;this.video=video;
+            this.photo=photo;this.lockPhoto=lockPhoto;
         }
     }
     static boolean hasAccess(Context c) {
@@ -191,6 +196,9 @@ public final class BridgeService extends NotificationListenerService {
             if(current!=null && key.equals(current.key))end();
             return;
         }
+        CallerPhoto picture=CallerPhoto.of(n);
+        Bitmap photo=picture.load(this);
+        lastPhoto=CallerPhoto.describe(picture.source,photo!=null);
         if(!Prefs.is(this,Prefs.ENABLED) || !canNotify(this))return;
         if(System.currentTimeMillis()-sbn.getPostTime()>LIMIT)return;
         CharSequence who=null;
@@ -207,12 +215,12 @@ public final class BridgeService extends NotificationListenerService {
         String lockName=showName && Prefs.is(this,Prefs.LOCK_NAME)?CallerName.findOnLock(who,title,body,sub):"";
         if(current!=null && key.equals(current.key)){
             if(name.isEmpty() && showName)name=current.name;
-            current=new CallData(key,name,lockName,answer,decline,n.contentIntent,current.token,video);
+            current=new CallData(key,name,lockName,photo!=null?photo:current.photo,photo,answer,decline,n.contentIntent,current.token,video);
             syncBar();
             return;
         }
         if(!seen.add(key) || current!=null)return;
-        current=new CallData(key,name,lockName,answer,decline,n.contentIntent,SystemClock.elapsedRealtimeNanos(),video);
+        current=new CallData(key,name,lockName,photo,photo,answer,decline,n.contentIntent,SystemClock.elapsedRealtimeNanos(),video);
         show(current);
     }
     @Override public void onNotificationRemoved(StatusBarNotification sbn){

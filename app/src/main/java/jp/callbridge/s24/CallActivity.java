@@ -117,6 +117,7 @@ public final class CallActivity extends Activity {
         String source = demo ? "佐藤 はるか" : (onLock ? c.lockName : c.name);
         String identity = Prefs.displayName(this, source, onLock);
         String display = identity.isEmpty() ? "着信中" : identity;
+        avatar.setPhoto(demo || !Prefs.showPhoto(this, onLock) ? null : onLock ? c.lockPhoto : c.photo);
         if (TextUtils.equals(display, who.getText())) return;
         who.setText(display);
         avatar.setInitial(CallArt.initial(identity));

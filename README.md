@@ -26,7 +26,7 @@
 - 端末の電話用着信音と着信音量を利用
 - ロック中・画面消灯中の全画面着信表示
 - 操作中のコンパクトな着信バー
-- 発信者名の表示（ロック中の表示は個別に設定可能）
+- 発信者名とプロフィール画像の表示（ロック中の表示は個別に設定可能）
 - LINEへの応答・拒否操作（LINEの通知に対応する操作が含まれる場合）
 - 端末の「通知をミュート」の例外設定に対応
 - 壁紙の色に合わせたMaterial 3のデザインと、ライト・ダークテーマ
@@ -34,7 +34,7 @@
 
 ## How it works
 
-Androidの `NotificationListenerService` を利用してLINEの着信通知を検知します。通知のカテゴリや内容、操作から着信を判定し、発信者名を取得します。
+Androidの `NotificationListenerService` を利用してLINEの着信通知を検知します。通知のカテゴリや内容、操作から着信を判定し、発信者名とプロフィール画像を取得します。着信通知に画像が含まれない場合は、代わりに発信者名の頭文字を表示します。
 
 端末の状態に応じて、ロック中は全画面通知（Full-screen Intent）、操作中はオーバーレイによる着信バーを表示します。着信音には端末の標準着信音を利用し、通知をミュートしている場合はAndroidの通知チャネルと例外設定に従います。
 
@@ -139,6 +139,8 @@ app/src/main/java/jp/callbridge/s24/
 ├── BridgeService.java   # LINE着信の検知と制御
 ├── CallClassifier.java  # 着信判定
 ├── CallerName.java      # 発信者名の抽出
+├── CallerPhoto.java     # プロフィール画像の読み取り
+├── PhotoPolicy.java     # プロフィール画像の選択と表示の判定
 ├── CallActivity.java    # 全画面の着信UI
 ├── IncomingBar.java     # 着信バー
 ├── RingEngine.java      # 着信音の再生
@@ -151,14 +153,14 @@ app/src/main/java/jp/callbridge/s24/
 ├── Updater.java         # 更新の確認・ダウンロード・インストール
 ├── UpdateJob.java       # 1日1回の更新確認
 └── UpdateReceiver.java  # インストール結果と更新の通知
-tests/                   # 着信判定・音声・発信者名・表示・配色・更新のテスト
+tests/                   # 着信判定・音声・発信者名・画像・表示・配色・更新のテスト
 build-local.sh           # ローカルAPKビルド
 release.sh               # GitHub Releasesへの公開
 ```
 
 ## Notes
 
-- LINEの通知形式やAndroid・One UIの仕様によって、発信者名の取得や全画面表示、応答・拒否が制限される場合があります。
-- 通知アクセスは他のアプリの通知も読み取れる権限です。Call BridgeはLINEと自身の通知を処理対象にしています。ロック中に発信者名を表示すると、周囲の人にも名前が見えます。
-- 現在は試作版（v0.3.0）です。Androidエミュレーターでテスト済みですが、Galaxy S24実機と実際のLINE着信での検証は完了していません。
+- LINEの通知形式やAndroid・One UIの仕様によって、発信者名やプロフィール画像の取得、全画面表示、応答・拒否が制限される場合があります。
+- 通知アクセスは他のアプリの通知も読み取れる権限です。Call BridgeはLINEと自身の通知を処理対象にしています。ロック中に発信者名を表示すると、周囲の人にも名前とプロフィール画像が見えます。
+- 現在は試作版（v0.3.1）です。Androidエミュレーターでテスト済みですが、Galaxy S24実機と実際のLINE着信での検証は完了していません。
 - LINEおよびSamsungの非公式アプリであり、各社との提携はありません。

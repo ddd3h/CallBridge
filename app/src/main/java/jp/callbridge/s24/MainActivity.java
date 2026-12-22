@@ -14,7 +14,7 @@ import android.view.*;
 import android.widget.*;
 
 public final class MainActivity extends Activity {
-    private static final String DIAG_TEXT="直近のLINE通知の種類と操作の有無を一時表示します。";
+    private static final String DIAG_TEXT="直近のLINE通知の種類、操作と画像の有無を一時表示します。";
     private static final String FOOTER="LINE非公式の補助アプリです。通知アクセスは他のアプリの通知も読める権限です。連携に使うのはLINEの通知だけで、通知内容を保存したり外部へ送信したりしません。インターネットには、アプリの更新を確認するときだけ接続します（接続先はGitHubのみ）。";
     private final Handler handler=new Handler(Looper.getMainLooper());
     private RingEngine preview;
@@ -22,7 +22,7 @@ public final class MainActivity extends Activity {
     private Palette p;
     private boolean isPreviewing(){return preview!=null || previewEnd!=0;}
     private TextView level,status,previewInfo;
-    private SettingsList.Tile barTile,lastTile,diagTile,lockNameTile;
+    private SettingsList.Tile barTile,lastTile,diagTile,photoTile,lockNameTile;
     private SettingsList.Tile checkTile;
     private SettingsList.Group display;
     private Button previewButton;
@@ -67,7 +67,7 @@ public final class MainActivity extends Activity {
         Ui.chipDot(status,listening?p.primary:p.outline);
         level.setText(RingEngine.levels(this));
         lastTile.setDetail(BridgeService.lastAudio.equals(BridgeService.lastDisplay)?BridgeService.lastAudio:BridgeService.lastAudio+"\n"+BridgeService.lastDisplay);
-        diagTile.setDetail(Prefs.is(this,Prefs.DIAG)?DIAG_TEXT+"\n\n"+BridgeService.diagnostic:DIAG_TEXT);
+        diagTile.setDetail(Prefs.is(this,Prefs.DIAG)?DIAG_TEXT+"\n\n"+BridgeService.diagnostic+"\n前回の着信の画像: "+BridgeService.lastPhoto:DIAG_TEXT);
         if(preview!=null && !preview.active())stopPreview();
         if(previewEnd!=0){
             result=BridgeService.previewStatus;
@@ -110,10 +110,14 @@ public final class MainActivity extends Activity {
         display.toggle("全画面で表示","ロック中・画面消灯中のみ全画面を要求します。",Prefs.FULL,()->{
             if(Prefs.is(this,Prefs.FULL)&&!BridgeService.fullAllowed(this))fullPermission();
         });
-        display.toggle("発信者名を表示","LINEの着信通知から名前を取得できたときに表示します。",Prefs.NAME,
-                ()->lockNameTile.setEnabled(Prefs.is(this,Prefs.NAME)));
+        display.toggle("発信者名を表示","LINEの着信通知から名前を取得できたときに表示します。",Prefs.NAME,()->{
+            photoTile.setEnabled(Prefs.is(this,Prefs.NAME));lockNameTile.setEnabled(Prefs.is(this,Prefs.NAME));
+        });
+        photoTile=display.toggle("プロフィール画像を表示",
+                "LINEの着信通知に相手の画像が含まれるときに表示します。画像は保存しません。",Prefs.PHOTO,()->{});
+        photoTile.setEnabled(Prefs.is(this,Prefs.NAME));
         lockNameTile=display.toggle("ロック中も発信者名を表示",
-                "ロックを解除する前でも、着信画面に相手の名前と頭文字が表示されます。周囲の人にも見えます。",Prefs.LOCK_NAME,()->{});
+                "ロックを解除する前でも、着信画面に相手の名前と画像が表示されます。周囲の人にも見えます。",Prefs.LOCK_NAME,()->{});
         lockNameTile.setEnabled(Prefs.is(this,Prefs.NAME));
         display.link("ロック画面の着信",null,null,()->channelSettings(PrioritySound.LOCK));
         display.link("バー表示中の着信音",null,null,()->channelSettings(PrioritySound.BAR_SOUND));

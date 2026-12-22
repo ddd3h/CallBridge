@@ -144,7 +144,7 @@ public final class MainActivity extends Activity {
         TextView foot=Ui.text(this,FOOTER,12,p.onSurfaceVariant,false);
         foot.setPadding(dp(16),dp(24),dp(16),dp(16));
         Ui.add(page,foot);
-        setContentView(Ui.underStatusBar(scroll,p.surface));update();
+        setContentView(Ui.underSystemBars(scroll,p.surface));update();
     }
     private void header(LinearLayout page){
         LinearLayout top=Ui.row(this);top.setPadding(dp(8),dp(28),dp(8),dp(24));

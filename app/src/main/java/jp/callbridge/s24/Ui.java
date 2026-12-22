@@ -59,14 +59,19 @@ final class Ui {
     }
     static void chipDot(TextView chip,int dot){((GradientDrawable)chip.getCompoundDrawablesRelative()[0]).setColor(dot);}
     static void add(LinearLayout l,View v){l.addView(v,new LinearLayout.LayoutParams(-1,-2));}
-    /** A scroll view whose content passes under a translucent strip, so the status bar stays readable. */
-    static FrameLayout underStatusBar(ScrollView scroll,int surface){
+    /** Lets the content scroll behind translucent strips, so the status bar and navigation buttons stay readable. */
+    static FrameLayout underSystemBars(ScrollView scroll,int surface){
         Context c=scroll.getContext();FrameLayout root=new FrameLayout(c);
         root.addView(scroll,new FrameLayout.LayoutParams(-1,-1));
-        View shade=new View(c);shade.setBackgroundColor(alpha(surface,.92f));
-        root.addView(shade,new FrameLayout.LayoutParams(-1,0,Gravity.TOP));
-        if(Build.VERSION.SDK_INT>=30)shade.setOnApplyWindowInsetsListener((v,insets)->{
-            v.getLayoutParams().height=insets.getInsets(WindowInsets.Type.statusBars()|WindowInsets.Type.displayCutout()).top;
+        if(Build.VERSION.SDK_INT<30)return root; // the system keeps the content between the bars
+        View top=new View(c), bottom=new View(c);
+        top.setBackgroundColor(alpha(surface,.92f));bottom.setBackgroundColor(alpha(surface,.92f));
+        root.addView(top,new FrameLayout.LayoutParams(-1,0,Gravity.TOP));
+        root.addView(bottom,new FrameLayout.LayoutParams(-1,0,Gravity.BOTTOM));
+        root.setOnApplyWindowInsetsListener((v,insets)->{
+            top.getLayoutParams().height=insets.getInsets(WindowInsets.Type.statusBars()|WindowInsets.Type.displayCutout()).top;
+            // Zero with gesture navigation, the height of the bar with three buttons.
+            bottom.getLayoutParams().height=insets.getInsets(WindowInsets.Type.tappableElement()).bottom;
             v.requestLayout();
             return insets;
         });

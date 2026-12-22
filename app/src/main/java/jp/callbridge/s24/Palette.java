@@ -100,7 +100,7 @@ final class Palette {
             android.R.color.system_neutral2_900,android.R.color.system_neutral2_1000};
 
     // Android 10–11: a teal palette near the app's former mint accent (#75E4C6). Tones 100 … 0.
-    private static final int[] TEAL={0xffffffff,0xfff2fffb,0xffb4fff0,0xff74f8e2,0xff53dbc6,0xff2dbfab,0xff00a291,
+    private static final int[] TEAL={0xffffffff,0xfff2fffb,0xffb1ffef,0xff9ff2e1,0xff83d5c5,0xff67b9aa,0xff3d9e8f,
             0xff008677,0xff006b5e,0xff005046,0xff003730,0xff00201b,0xff000000};
     private static final int[] TEAL_SECONDARY={0xffffffff,0xfff2fffb,0xffdaf6ef,0xffcce8e1,0xffb1ccc6,0xff96b1ab,0xff7c9690,
             0xff637c77,0xff4a635e,0xff334b47,0xff1c3531,0xff06201c,0xff000000};

@@ -10,7 +10,8 @@ import java.util.function.Consumer;
 
 /**
  * One bounded, cancellable playback session. Main looper only. Audio goes through
- * the system ringtone volume group, with no change to device settings or routing.
+ * the system ringtone volume group, with no change to device settings. BluetoothRing adds the
+ * hands-free link of a connected car or headset for the length of the session.
  */
 final class RingEngine {
     private static final AudioAttributes ATTR = new AudioAttributes.Builder()
@@ -23,16 +24,18 @@ final class RingEngine {
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final Consumer<String> report;
     private final boolean preferNative;
+    private final BluetoothRing link;
     private MediaPlayer player;
     private Ringtone ringtone;
     private boolean running, nativePath, retried, started;
     private long start;
-    private String details;
+    private String details, message, linkStatus="";
     RingEngine(Context c, Consumer<String> listener) {
         context=c.getApplicationContext();
         audio=context.getSystemService(AudioManager.class);
         notifications=context.getSystemService(NotificationManager.class);
         preferNative=Prefs.is(context,Prefs.COMPAT);
+        link=new BluetoothRing(context);
         report=listener;
     }
     static String levels(Context c) {
@@ -40,8 +43,9 @@ final class RingEngine {
         return a.getStreamVolume(AudioManager.STREAM_RING)+" / "+a.getStreamMaxVolume(AudioManager.STREAM_RING);
     }
     private String block() {
-        return RingPolicy.block(audio.getRingerMode(),audio.getStreamVolume(AudioManager.STREAM_RING),
-                notifications.getCurrentInterruptionFilter(), audio.getMode());
+        return RingPolicy.block(audio.getRingerMode(),
+                RingPolicy.level(audio.getStreamVolume(AudioManager.STREAM_RING),link.linked()),
+                notifications.getCurrentInterruptionFilter(), link.mode());
     }
     private String state(){
         return "着信音量 "+levels(context)+"  ·  モード "+audio.getMode();
@@ -57,7 +61,7 @@ final class RingEngine {
             if(RingtoneManager.getActualDefaultRingtoneUri(context,RingtoneManager.TYPE_RINGTONE)==null){
                 fail("標準着信音が未設定です");return;
             }
-            report.accept("準備中　"+details);
+            message="準備中　"+details;publish();
             handler.postDelayed(this::stop,millis);
             handler.postDelayed(this::check,300L);
             attempt(preferNative);
@@ -105,7 +109,7 @@ final class RingEngine {
         if(!running)return;
         try{
             if(started && ((player!=null && player.isPlaying()) || (ringtone!=null && ringtone.isPlaying()))) {
-                report.accept((nativePath?"互換再生":"標準再生")+"を確認　"+details);
+                message=(nativePath?"互換再生":"標準再生")+"を確認　"+details;publish();
                 return;
             }
         }catch(RuntimeException ignored){}
@@ -128,8 +132,13 @@ final class RingEngine {
             String reason=block();
             if(reason!=null){details=state();fail(reason);return;}
         }catch(RuntimeException error){fail("音量を確認できないため停止");return;}
+        if(started){
+            String now=link.step(SystemClock.elapsedRealtime());
+            if(!now.equals(linkStatus)){linkStatus=now;publish();}
+        }
         handler.postDelayed(this::check,300L);
     }
+    private void publish(){report.accept(linkStatus.isEmpty()?message:message+"\n"+linkStatus);}
     private void fail(String reason){
         if(!running)return;
         stop();
@@ -140,6 +149,7 @@ final class RingEngine {
         running=false;
         handler.removeCallbacksAndMessages(null);
         releasePlayers();
+        link.close();
     }
     private void releasePlayers(){
         if(player!=null){

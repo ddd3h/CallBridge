@@ -124,6 +124,11 @@ public final class BridgeService extends NotificationListenerService {
             b.muteCurrent("補助音を消音しました");
         }
     }
+    /** Frees the hands-free link before LINE answers, so that LINE can take it for the call. */
+    static void releaseSound(long token){
+        BridgeService b=instance;
+        if(b!=null && current!=null && current.token==token)b.stopRing();
+    }
     static void dismiss(long token) {
         BridgeService b=instance;
         if(b!=null)b.handler.post(()->{if(current!=null && current.token==token)b.end();});
@@ -275,7 +280,7 @@ public final class BridgeService extends NotificationListenerService {
         boolean wantFull=Prefs.is(this,Prefs.FULL);
         RingPolicy.Route route=PrioritySound.route(this,enabled);
         boolean priority=route==RingPolicy.Route.CHANNEL;
-        boolean lockTone=locked && wantFull && route==RingPolicy.Route.DIRECT && !Prefs.is(this,Prefs.COMPAT);
+        boolean lockTone=RingPolicy.lockTone(locked,wantFull,route,Prefs.is(this,Prefs.COMPAT),BluetoothRing.ready(this));
         String quietChannel=compact?PrioritySound.BAR_QUIET:CHANNEL;
         String ringChannel=priority?(compact?PrioritySound.BAR_SOUND:PrioritySound.ID):PrioritySound.LOCK;
         String issue=(priority || lockTone)?PrioritySound.issue(this,ringChannel):null;

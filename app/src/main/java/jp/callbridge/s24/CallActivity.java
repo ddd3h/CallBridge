@@ -320,6 +320,7 @@ public final class CallActivity extends Activity {
             Toast.makeText(this,"着信の状態が変わりました。もう一度操作してください",Toast.LENGTH_SHORT).show();
             return;
         }
+        BridgeService.releaseSound(token);
         try {
             if(selected!=null && BridgeService.LINE.equals(selected.getCreatorPackage())) {
                 ActivityOptions op=ActivityOptions.makeBasic();

@@ -25,4 +25,37 @@ final class RingPolicy {
         if(level<=0)return "着信音量がゼロです";
         return null;
     }
+    static final int LINK_TRIES=5;
+    static final long LINK_WAIT=4000L;
+    /** The communication device API exists from Android 12 (API 31). */
+    static boolean bluetooth(boolean enabled,int sdk){return enabled && sdk>=31;}
+    /** On the lock screen the notification rings, unless the app must play for the hands-free link. */
+    static boolean lockTone(boolean locked,boolean full,Route route,boolean compat,boolean bluetooth){
+        return locked && full && route==Route.DIRECT && !compat && !bluetooth;
+    }
+    /** Repeat a request that got no link. A link that was up and then closed was ended in the car. */
+    static boolean requestLink(boolean linked,int tries,long sinceLast){
+        return !linked && tries<LINK_TRIES && (tries==0 || sinceLast>=LINK_WAIT);
+    }
+    enum Link { IDLE, BORROW, RESTORE, REQUEST }
+    /**
+     * Android accepts the request only from the app that last changed the audio mode. When LINE
+     * holds the ringing mode, setting the same mode again changes nothing, so switch to the
+     * communication mode for one step and back before the request.
+     */
+    static Link nextLink(Link last,boolean claimed,int mode,boolean due){
+        if(last==Link.BORROW)return Link.RESTORE;
+        if(last==Link.RESTORE)return Link.REQUEST;
+        if(!due)return Link.IDLE;
+        return !claimed && mode==MODE_RINGTONE?Link.BORROW:Link.REQUEST;
+    }
+    /** The communication mode set by this app for one step is not a call. */
+    static int ringMode(int mode,Link last){return last==Link.BORROW?MODE_RINGTONE:mode;}
+    /** Lowering the ring volume to zero also changes the ringer mode, which block() still checks. */
+    static int level(int level,boolean linked){return linked?Math.max(1,level):level;}
+    static String linkStatus(boolean headset,boolean media,boolean linked,int tries){
+        if(linked)return "Bluetoothの通話用接続でも鳴らしました";
+        if(headset)return tries<LINK_TRIES?"Bluetoothの通話用接続へ切り替え中":"Bluetoothの通話用接続を使えませんでした";
+        return media?"Bluetoothは音楽用のみ接続中。車の設定で通話用の接続も許可してください":"";
+    }
 }

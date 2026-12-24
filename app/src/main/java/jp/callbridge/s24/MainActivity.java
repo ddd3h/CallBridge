@@ -93,6 +93,8 @@ public final class MainActivity extends Activity {
         statusCard(page);
         SettingsList.Group audio=new SettingsList.Group(page,p,"着信音");
         audio.toggle("標準着信音を鳴らす","電話の着信音量に従います。LINEの音と重なる場合があります。",Prefs.RING,()->{});
+        if(Build.VERSION.SDK_INT>=31)audio.toggle("Bluetooth機器でも鳴らす",
+                "車などの通話用の接続を使い、端末と両方で鳴らします。着信中は車の音楽やラジオが止まります。",Prefs.BLUETOOTH,()->{stopPreview();result="";update();});
         audio.link("ミュート中の着信音","ロック中に使うミュート例外です。解除中にバーが出る場合は「バー表示中の着信音」を使います。",null,
                 ()->channelSettings(PrioritySound.ID));
         audio.toggle("互換再生を優先","通常時の着信音をアプリで再生します。ロック中も補助通知を使います。",Prefs.COMPAT,()->{stopPreview();result="";update();});
@@ -241,7 +243,8 @@ public final class MainActivity extends Activity {
         }
         setVolumeControlStream(AudioManager.STREAM_RING);
         preview=new RingEngine(this,s->result=s);
-        preview.play(5000);update();
+        // A car needs a few seconds to switch to the hands-free link.
+        preview.play(BluetoothRing.ready(this)?12000:5000);update();
     }
     private void previewBar(){
         if(BridgeService.current!=null){Toast.makeText(this,"着信中は表示できません",Toast.LENGTH_SHORT).show();return;}

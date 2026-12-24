@@ -88,11 +88,13 @@ public final class BridgeService extends NotificationListenerService {
         final PendingIntent answer, decline, open;
         final long token;
         final boolean video;
+        /** LINE can mark an action as one that needs the unlock. */
+        final boolean answerAuth, declineAuth;
         /** lockPhoto comes from the newest notification only, like lockName. */
         final Bitmap photo, lockPhoto;
-        CallData(String key,String name,String lockName,Bitmap photo,Bitmap lockPhoto,PendingIntent answer,PendingIntent decline,PendingIntent open,long token,boolean video){
+        CallData(String key,String name,String lockName,Bitmap photo,Bitmap lockPhoto,PendingIntent answer,PendingIntent decline,PendingIntent open,long token,boolean video,boolean answerAuth,boolean declineAuth){
             this.key=key;this.name=name;this.lockName=lockName;this.answer=answer;this.decline=decline;this.open=open;this.token=token;this.video=video;
-            this.photo=photo;this.lockPhoto=lockPhoto;
+            this.photo=photo;this.lockPhoto=lockPhoto;this.answerAuth=answerAuth;this.declineAuth=declineAuth;
         }
     }
     static boolean hasAccess(Context c) {
@@ -124,10 +126,16 @@ public final class BridgeService extends NotificationListenerService {
             b.muteCurrent("補助音を消音しました");
         }
     }
-    /** Frees the hands-free link before LINE answers, so that LINE can take it for the call. */
+    /**
+     * Stops the ring before LINE answers, so that LINE can take the hands-free link for the call.
+     * The settings screen keeps the report of how this call rang.
+     */
     static void releaseSound(long token){
         BridgeService b=instance;
-        if(b!=null && current!=null && current.token==token)b.stopRing();
+        if(b==null || current==null || current.token!=token)return;
+        String heard=lastAudio;
+        b.muteCurrent(heard);
+        lastAudio=heard;
     }
     static void dismiss(long token) {
         BridgeService b=instance;
@@ -174,13 +182,15 @@ public final class BridgeService extends NotificationListenerService {
         boolean full=n.fullScreenIntent!=null;
         boolean group=(n.flags & Notification.FLAG_GROUP_SUMMARY)!=0;
         PendingIntent answer=null,decline=null;
+        boolean answerAuth=false,declineAuth=false;
         int actions=0;
         if(n.actions!=null)for(Notification.Action a:n.actions){
             if(a==null)continue;
             actions++;
             if(a.actionIntent==null || !LINE.equals(a.actionIntent.getCreatorPackage()))continue;
-            if(CallClassifier.answer(a.title))answer=a.actionIntent;
-            if(CallClassifier.decline(a.title))decline=a.actionIntent;
+            boolean auth=Build.VERSION.SDK_INT>=31 && a.isAuthenticationRequired();
+            if(CallClassifier.answer(a.title)){answer=a.actionIntent;answerAuth=auth;}
+            if(CallClassifier.decline(a.title)){decline=a.actionIntent;declineAuth=auth;}
         }
         Bundle ex=n.extras;
         CharSequence title=ex==null?null:ex.getCharSequence(Notification.EXTRA_TITLE);
@@ -220,12 +230,12 @@ public final class BridgeService extends NotificationListenerService {
         String lockName=showName && Prefs.is(this,Prefs.LOCK_NAME)?CallerName.findOnLock(who,title,body,sub):"";
         if(current!=null && key.equals(current.key)){
             if(name.isEmpty() && showName)name=current.name;
-            current=new CallData(key,name,lockName,photo!=null?photo:current.photo,photo,answer,decline,n.contentIntent,current.token,video);
+            current=new CallData(key,name,lockName,photo!=null?photo:current.photo,photo,answer,decline,n.contentIntent,current.token,video,answerAuth,declineAuth);
             syncBar();
             return;
         }
         if(!seen.add(key) || current!=null)return;
-        current=new CallData(key,name,lockName,photo,photo,answer,decline,n.contentIntent,SystemClock.elapsedRealtimeNanos(),video);
+        current=new CallData(key,name,lockName,photo,photo,answer,decline,n.contentIntent,SystemClock.elapsedRealtimeNanos(),video,answerAuth,declineAuth);
         show(current);
     }
     @Override public void onNotificationRemoved(StatusBarNotification sbn){

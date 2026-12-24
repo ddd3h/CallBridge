@@ -11,6 +11,14 @@ final class DisplayPolicy {
     static boolean requestFull(Target target, boolean enabled, boolean allowed, boolean high){
         return target==Target.LOCK && enabled && allowed && high;
     }
+    /** Like a phone call, LINE can be answered or declined without the unlock, but not opened. */
+    static boolean unlockFirst(boolean deviceLocked,boolean opening,boolean authRequired){
+        return deviceLocked && (opening || authRequired);
+    }
+    /** How long LINE gets to react to an action sent from the lock screen. */
+    static final long LOCK_WAIT=2500L;
+    /** After that wait, ask for the unlock only when LINE still rings and shows nothing itself. */
+    static boolean unlockAfter(boolean ringing,boolean front){return ringing && front;}
     /** The master name switch also applies to the lock screen and its preview. */
     static String caller(String name, boolean locked, boolean enabled, boolean showOnLock){
         if(!enabled || (locked && !showOnLock) || name==null)return "";

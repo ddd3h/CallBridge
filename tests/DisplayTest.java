@@ -26,6 +26,20 @@ public final class DisplayTest {
                 count++;
             }
         }
+        count+=lockAnswer();
         System.out.println("Passed "+count+" display-policy cases");
+    }
+    private static int cases;
+    private static void check(boolean ok,String label){cases++;if(!ok)throw new AssertionError(label);}
+    private static int lockAnswer(){
+        check(!DisplayPolicy.unlockFirst(true,false,false),"answer and decline work on the lock screen");
+        check(DisplayPolicy.unlockFirst(true,true,false),"opening LINE itself needs the unlock");
+        check(DisplayPolicy.unlockFirst(true,false,true),"respect an action that LINE marks as protected");
+        for(int flags=0;flags<4;flags++)
+            check(!DisplayPolicy.unlockFirst(false,(flags&1)!=0,(flags&2)!=0),"nothing to unlock "+flags);
+        check(DisplayPolicy.unlockAfter(true,true),"LINE still rings behind our screen, so ask for the unlock");
+        check(!DisplayPolicy.unlockAfter(true,false),"another screen took over");
+        check(!DisplayPolicy.unlockAfter(false,true),"LINE took the call");
+        return cases;
     }
 }

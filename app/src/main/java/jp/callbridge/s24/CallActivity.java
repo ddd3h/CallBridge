@@ -30,7 +30,7 @@ import android.widget.Toast;
 
 public final class CallActivity extends Activity {
     private final Handler handler = new Handler(Looper.getMainLooper());
-    private boolean demo, busy, muted, canAnswer, canDecline, video, slider;
+    private boolean demo, busy, front, muted, canAnswer, canDecline, video, slider;
     private long token;
     private TextView who, muteText;
     private CallArt.Avatar avatar;
@@ -88,10 +88,12 @@ public final class CallActivity extends Activity {
     }
     @Override protected void onResume(){
         super.onResume();
+        front=true;
         if(!demo)BridgeService.screenChanged(token,true);
         handleBarAction();
     }
     @Override protected void onPause(){
+        front=false;
         if(!demo)BridgeService.screenChanged(token,false);
         super.onPause();
     }
@@ -293,17 +295,20 @@ public final class CallActivity extends Activity {
         long selectedToken = token;
         PendingIntent selected = reject ? c.decline : (canAnswer ? c.answer : c.open);
         boolean opening = !reject && !canAnswer;
-        KeyguardManager k = getSystemService(KeyguardManager.class);
-        if (k.isDeviceLocked()) {
-            k.requestDismissKeyguard(this,new KeyguardManager.KeyguardDismissCallback() {
-                @Override public void onDismissSucceeded() { dispatch(selectedToken, selected, opening, reject); }
-                @Override public void onDismissCancelled() { if(token == selectedToken) busy=false; }
-                @Override public void onDismissError() {
-                    if(token != selectedToken) return;
-                    busy=false;Toast.makeText(CallActivity.this,"ロックを解除してから操作してください",Toast.LENGTH_SHORT).show();
-                }
-            });
-        } else dispatch(selectedToken, selected, opening, reject);
+        if (DisplayPolicy.unlockFirst(deviceLocked(), opening, reject ? c.declineAuth : c.answerAuth))
+            unlock(selectedToken, selected, opening, reject);
+        else dispatch(selectedToken, selected, opening, reject);
+    }
+    private boolean deviceLocked() { return getSystemService(KeyguardManager.class).isDeviceLocked(); }
+    private void unlock(long selectedToken, PendingIntent selected, boolean opening, boolean reject) {
+        getSystemService(KeyguardManager.class).requestDismissKeyguard(this,new KeyguardManager.KeyguardDismissCallback() {
+            @Override public void onDismissSucceeded() { dispatch(selectedToken, selected, opening, reject); }
+            @Override public void onDismissCancelled() { if(token == selectedToken) busy=false; }
+            @Override public void onDismissError() {
+                if(token != selectedToken) return;
+                busy=false;Toast.makeText(CallActivity.this,"ロックを解除してから操作してください",Toast.LENGTH_SHORT).show();
+            }
+        });
     }
     private void openLine() {
         Intent launch=getPackageManager().getLaunchIntentForPackage(BridgeService.LINE);
@@ -320,6 +325,7 @@ public final class CallActivity extends Activity {
             Toast.makeText(this,"着信の状態が変わりました。もう一度操作してください",Toast.LENGTH_SHORT).show();
             return;
         }
+        boolean onLock=deviceLocked();
         BridgeService.releaseSound(token);
         try {
             if(selected!=null && BridgeService.LINE.equals(selected.getCreatorPackage())) {
@@ -329,10 +335,18 @@ public final class CallActivity extends Activity {
             } else if(opening) openLine();
             else throw new IllegalStateException();
         } catch(Exception ex) {
+            if(onLock){unlock(selectedToken,selected,opening,reject);return;}
             Toast.makeText(this,"LINE本体から操作してください",Toast.LENGTH_LONG).show();
             if(!reject) try { openLine(); } catch(RuntimeException ignored) {}
         }
-        closeScreen();
+        if(!onLock){closeScreen();return;}
+        // Stay over the lock screen until LINE takes the call; "check" then closes this screen.
+        handler.postDelayed(()->{
+            if(token!=selectedToken || isFinishing() || isDestroyed())return;
+            BridgeService.CallData now=BridgeService.current;
+            if(DisplayPolicy.unlockAfter(now!=null && now.token==selectedToken,front))unlock(selectedToken,selected,opening,reject);
+            else closeScreen();
+        },DisplayPolicy.LOCK_WAIT);
     }
     @Override public void onBackPressed(){closeScreen();}
     @Override protected void onDestroy(){handler.removeCallbacks(check);super.onDestroy();}
